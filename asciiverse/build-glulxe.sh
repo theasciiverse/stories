@@ -1,8 +1,10 @@
 #!/bin/sh
 # Builds the glulxe that Glulx stories are played with: Andrew Plotkin's
-# glulxe 0.6.1 against his GlkTerm, wide-character edition, both from
-# upstream's own repositories at pinned commits, plus the four GlkTerm fixes
-# of theasciiverse/glulxe (its PATCHES.md), applied below. Same build as
+# glulxe (0.6.1 plus upstream's commits to May 2026) against his GlkTerm,
+# wide-character edition, both from upstream's own repositories at pinned
+# commits, plus the changes of theasciiverse/glulxe (its PATCHES.md):
+# saves stay in the current directory, and four GlkTerm fixes, applied
+# below. Same build as
 # that repo's asciiverse/build.sh. Self-contained: copy it anywhere.
 # Linux: run inside alpine:3.22 for a fully static binary; macOS: run on
 # the runner with CC_ARCH set (x86_64 or arm64), linking only the system's
@@ -11,8 +13,7 @@
 # build folder shared with the other interpreters.)
 #   docker run --rm -v "$PWD":/src -w /src alpine:3.22 sh build-glulxe.sh
 set -eu
-GLULXE_TAG=glulxe-0.6.1
-GLULXE_COMMIT=5c4644f4463acc5e63cf4ef778f774c2f72d900d
+GLULXE_COMMIT=56ab8743bab565de307bd892c555d8d8897ed517   # master, 2026-05-05
 GLKTERM_COMMIT=32fefd01fb759cd538a91d14c7f9320c1b476669   # branch widechar
 if [ -f /etc/alpine-release ]; then
   apk add --no-cache build-base ncurses-dev ncurses-static git >/dev/null
@@ -24,8 +25,30 @@ fi
 opt="-O2 -fno-strict-aliasing"
 
 rm -rf build/glulxe-src build/glulxe && mkdir -p build
-git clone -q --depth 1 --branch "$GLULXE_TAG" https://github.com/erkyrath/glulxe.git build/glulxe-src
-[ "$(git -C build/glulxe-src rev-parse HEAD)" = "$GLULXE_COMMIT" ] || { echo "glulxe $GLULXE_TAG is not $GLULXE_COMMIT" >&2; exit 1; }
+git init -q build/glulxe-src
+git -C build/glulxe-src fetch -q --depth 1 https://github.com/erkyrath/glulxe.git "$GLULXE_COMMIT"
+git -C build/glulxe-src checkout -q FETCH_HEAD
+[ "$(git -C build/glulxe-src rev-parse HEAD)" = "$GLULXE_COMMIT" ] || { echo "glulxe is not $GLULXE_COMMIT" >&2; exit 1; }
+# Saves and transcripts go to the current directory (story launchers change
+# to a saves folder first), not next to the story file: undoes upstream's
+# 6ded06b, as theasciiverse/glulxe does.
+git -C build/glulxe-src apply <<'PATCH'
+diff --git a/unixstrt.c b/unixstrt.c
+index 5fe9d8a..7c2206f 100644
+--- a/unixstrt.c
++++ b/unixstrt.c
+@@ -194,9 +194,7 @@ int glkunix_startup_code(glkunix_startup_t *data)
+     init_err = "You must supply the name of a game file.";
+     return TRUE;
+   }
+-
+-  glkunix_set_base_file(filename);
+-  
++    
+   gamefile = glkunix_stream_open_pathname(filename, FALSE, 1);
+   if (!gamefile) {
+     init_err = "The game file could not be opened.";
+PATCH
 git init -q build/glulxe-src/glkterm
 git -C build/glulxe-src/glkterm fetch -q --depth 1 https://github.com/erkyrath/glkterm.git "$GLKTERM_COMMIT"
 git -C build/glulxe-src/glkterm checkout -q FETCH_HEAD

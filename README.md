@@ -41,8 +41,8 @@ these away free; nothing here is sold.
 - Frotz 2.55 (GPL-2.0-or-later) for Z-machine stories, built by
   `asciiverse/build-frotz.sh` from upstream's tag plus one fix
   (`asciiverse/frotz-blorb-name.patch`, also in theasciiverse/frotz).
-- Glulxe 0.6.1 with GlkTerm (both MIT) for Glulx stories, built by
-  `asciiverse/build-glulxe.sh` (the same build as theasciiverse/glulxe).
+- Glulxe (0.6.1 plus upstream fixes to May 2026) with GlkTerm (both MIT)
+  for Glulx stories, built by `asciiverse/build-glulxe.sh` (the same build as theasciiverse/glulxe).
 - FrobTADS 2.0 (TADS Freeware Source Code Licenses: free to copy and give
   away, never sold or bundled with anything sold) for TADS stories, built by
   `asciiverse/build-frobtads.sh` (the same build as theasciiverse/frobtads),
