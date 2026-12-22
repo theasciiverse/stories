@@ -15,8 +15,8 @@ theasciiverse/zork.
   story folder's files. Saves go to ~/.local/share/<story>.
 - Windows (x64 and ARM64, `<story>-<target>.zip`, 2026-12-22): the av
   start program is `<story>.exe` (asciiverse/play.c, what play does), the
-  interpreters are built in MSYS2 (UCRT64 gcc, CLANGARM64 clang) against
-  PDCurses 3.9 (asciiverse/win-pdcurses.sh), statically, with
+  interpreters are built in MSYS2 with clang (UCRT64, CLANGARM64; frob
+  built by x64 gcc crashed starting I Am Prey) against PDCurses 3.9 (asciiverse/win-pdcurses.sh), statically, with
   asciiverse/win-compat.h and one patch each (*-windows.patch; FrobTADS
   also asciiverse/frobtads-osnetwin.h, a one-thread TADS 3 OS layer).
   Saves go to %APPDATA%\<story>. Windows checkouts must keep LF (the
