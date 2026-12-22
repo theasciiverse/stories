@@ -1,0 +1,46 @@
+diff --git a/gtinput.c b/gtinput.c
+index c23e596..7405d09 100644
+--- a/gtinput.c
++++ b/gtinput.c
+@@ -648,6 +648,17 @@ int gli_get_key(glui32 *key)
+     int status;
+     
+     status = local_get_wch(&keycode);
++
++#ifdef _WIN32
++    /* Asciiverse: PDCurses tells of a resized console with KEY_RESIZE
++        (there is no SIGWINCH): lay the windows out again, and report no
++        key. */
++    if (status == KEY_CODE_YES && keycode == KEY_RESIZE) {
++        resize_term(0, 0);
++        gli_windows_size_change();
++        return ERR;
++    }
++#endif
+     
+     *key = gli_translate_key(status, keycode);
+     
+diff --git a/gtoption.h b/gtoption.h
+index ddaf85f..8eb24f5 100644
+--- a/gtoption.h
++++ b/gtoption.h
+@@ -47,7 +47,9 @@
+     gtevent.c to use a different time API.
+ */
+ 
++#ifndef _WIN32 /* Asciiverse: no such signals on Windows */
+ #define OPT_USE_SIGNALS
++#endif
+ 
+ /* OPT_USE_SIGNALS should be defined if your OS uses SIGINT, SIGHUP,
+     SIGTSTP and SIGCONT signals when the program is interrupted, paused, 
+@@ -65,7 +67,9 @@
+     the greatest solution, but it works.)
+ */
+ 
++#ifndef _WIN32 /* Asciiverse: resizes come as KEY_RESIZE there */
+ #define OPT_WINCHANGED_SIGNAL
++#endif
+ 
+ /* OPT_WINCHANGED_SIGNAL should be defined if your OS sends a
+     SIGWINCH signal whenever the window size changes. If this

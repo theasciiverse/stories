@@ -68,7 +68,21 @@ EOF
 obj=$PWD/build/obj
 set -- -DCMAKE_BUILD_TYPE=Release -DENABLE_TADSNET=OFF \
   -DENABLE_T2_COMPILER=OFF -DENABLE_T3_COMPILER=OFF
-if [ -f /etc/alpine-release ]; then
+if [ -n "${MSYSTEM:-}" ]; then
+  # Windows: against PDCurses, linked statically, with the changes Windows
+  # needs (frobtads-windows.patch, win-compat.h) and a one-thread stand-in
+  # for the TADS 3 OS thread layer (frobtads-osnetwin.h; no TADSNET)
+  here=$(cd "$(dirname "$0")" && pwd)
+  sh "$here/win-pdcurses.sh"
+  pdc=$(cygpath -m "$PWD/build/pdcurses"); hw=$(cygpath -m "$here")
+  git -C "$src" apply "$here/frobtads-windows.patch"
+  cp "$here/frobtads-osnetwin.h" "$src/tads3/unix/osnetfrobwin.h"
+  win="-DPDC_WIDE -DPDC_FORCE_UTF8 -I$pdc -include $hw/win-compat.h"
+  cmake -S "$src" -B "$obj" "$@" -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+    -DCURSES_INCLUDE_PATH="$pdc" -DCURSES_LIBRARY="$pdc/pdcurses.a" \
+    -DCMAKE_C_FLAGS="$win" -DCMAKE_CXX_FLAGS="$win" -DCMAKE_EXE_LINKER_FLAGS=-static
+  cmake --build "$obj" --target frob
+elif [ -f /etc/alpine-release ]; then
   # only static libraries, so ncurses (and its terminfo reader) is linked in
   cmake -S "$src" -B "$obj" "$@" -DCMAKE_FIND_LIBRARY_SUFFIXES=.a \
     -DCMAKE_EXE_LINKER_FLAGS=-static >/dev/null
@@ -90,8 +104,9 @@ else
   lipo -archs "$obj/frob" | grep -qx "$CC_ARCH" \
     || { echo "frob is not built for $CC_ARCH" >&2; exit 1; }
 fi
-strip "$obj/frob"
-cp "$obj/frob" build/frob
+f=frob; [ -f "$obj/frob.exe" ] && f=frob.exe
+strip "$obj/$f"
+cp "$obj/$f" build/$f
 cp "$src/doc/COPYING" build/COPYING.frobtads
 cp "$src/tads2/LICENSE.TXT" build/LICENSE.TADS2
 cp "$src/tads3/LICENSE.TXT" build/LICENSE.TADS3

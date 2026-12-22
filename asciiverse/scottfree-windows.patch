@@ -1,0 +1,27 @@
+--- a/ScottCurses.c
++++ b/ScottCurses.c
+@@ -1367,8 +1367,12 @@
+ 		exit(1);
+ 	}
+ 	signal(SIGINT,Aborted);		/* For BSD curses */
++#ifdef SIGQUIT
+ 	signal(SIGQUIT,SIG_IGN);
++#endif
++#ifdef SIGTSTP
+ 	signal(SIGTSTP,SIG_IGN);
++#endif
+ 	
+ 	if (Options & TRS80_STYLE)
+ 	{
+@@ -1403,7 +1407,11 @@
+ 	fclose(f);
+ 	if(argc==3)
+ 		LoadGame(argv[2]);
++#ifdef _WIN32
++	srand(time(NULL)^getpid());
++#else
+ 	srand(time(NULL)^getpid()^getuid());
++#endif
+ 	Look();
+ 	while(1)
+ 	{

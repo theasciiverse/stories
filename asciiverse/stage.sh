@@ -8,12 +8,20 @@ set -eu
 story=$1
 out=stage/$story
 rm -rf "$out" && mkdir -p "$out/lib"
-cp asciiverse/play "$out/$story"
-chmod 755 "$out/$story"
+# Windows (build/play.exe, from asciiverse/play.c): the start program is
+# <story>.exe and the interpreters in lib/ are .exe (linked statically)
+x=
+if [ -f build/play.exe ]; then
+  x=.exe
+  cp build/play.exe "$out/$story.exe"
+else
+  cp asciiverse/play "$out/$story"
+  chmod 755 "$out/$story"
+fi
 cp -R "$story"/. "$out/"
 case "$(ls "$story")" in
-  *.ulx*|*.gblorb*) cp build/glulxe "$out/lib/glulxe"; cp build/LICENSE.glulxe build/LICENSE-glkterm "$out/lib/" ;;
-  *.t3*|*.gam*)     cp build/frob "$out/lib/frob"; cp build/COPYING.frobtads build/LICENSE.TADS2 build/LICENSE.TADS3 build/NOTICE.frobtads "$out/lib/" ;;
-  *.dat*)           cp build/scottfree "$out/lib/scottfree"; cp build/COPYING.scottfree "$out/lib/" ;;
-  *)                cp build/frotz "$out/lib/frotz"; cp build/COPYING "$out/lib/COPYING.frotz" ;;
+  *.ulx*|*.gblorb*) cp build/glulxe$x "$out/lib/"; cp build/LICENSE.glulxe build/LICENSE-glkterm "$out/lib/" ;;
+  *.t3*|*.gam*)     cp build/frob$x "$out/lib/"; cp build/COPYING.frobtads build/LICENSE.TADS2 build/LICENSE.TADS3 build/NOTICE.frobtads "$out/lib/" ;;
+  *.dat*)           cp build/scottfree$x "$out/lib/"; cp build/COPYING.scottfree "$out/lib/" ;;
+  *)                cp build/frotz$x "$out/lib/"; cp build/COPYING "$out/lib/COPYING.frotz" ;;
 esac

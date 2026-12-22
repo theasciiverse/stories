@@ -15,7 +15,15 @@
 set -eu
 GLULXE_COMMIT=56ab8743bab565de307bd892c555d8d8897ed517   # master, 2026-05-05
 GLKTERM_COMMIT=32fefd01fb759cd538a91d14c7f9320c1b476669   # branch widechar
-if [ -f /etc/alpine-release ]; then
+here=$(cd "$(dirname "$0")" && pwd)
+if [ -n "${MSYSTEM:-}" ]; then
+  # Windows: GlkTerm against PDCurses (static), with glkterm-windows.patch
+  # (no Unix signals; a resize comes as KEY_RESIZE) and win-compat.h
+  sh "$here/win-pdcurses.sh"
+  pdc=$(cygpath -m "$PWD/build/pdcurses"); hw=$(cygpath -m "$here")
+  cc="${CC:-cc}"; os="-DOS_WINDOWS"; ld="-static"; curses="$pdc/pdcurses.a"
+  win="-Werror=implicit-function-declaration -DPDC_WIDE -DPDC_FORCE_UTF8 -I$pdc -include $hw/win-compat.h"
+elif [ -f /etc/alpine-release ]; then
   apk add --no-cache build-base ncurses-dev ncurses-static git >/dev/null
   cc="cc"; os="-DOS_UNIX -DUNIX_RAND_GETRANDOM"; ld="-static"; curses="-lncursesw"
 else
@@ -171,16 +179,25 @@ index 8573475..08b6196 100644
 PATCH
 
 cd build/glulxe-src
+if [ -n "${MSYSTEM:-}" ]; then
+  git -C glkterm apply "$here/glkterm-windows.patch"
+  opt="$opt $win"
+  make -C glkterm CC="$cc" OPTIONS="$opt"
+  make CC="$cc" OPTIONS="$opt -Wall -Wno-unused $os $ld" \
+    GLKINCLUDEDIR=glkterm GLKLIBDIR=glkterm GLKMAKEFILE=Make.glktermw LINKLIBS="$curses" glulxe
+else
 make -C glkterm CC="$cc" OPTIONS="$opt" LIBS="$curses"
 make CC="$cc" OPTIONS="$opt -Wall -Wno-unused $os $ld" \
   GLKINCLUDEDIR=glkterm GLKLIBDIR=glkterm GLKMAKEFILE=Make.glktermw glulxe
-if [ ! -f /etc/alpine-release ]; then
+fi
+if [ -z "${MSYSTEM:-}" ] && [ ! -f /etc/alpine-release ]; then
   otool -L glulxe
   if otool -L glulxe | tail -n +2 | grep -v -E "^\s*/(usr/lib|System/Library)/"; then
     echo "glulxe links a library outside the system" >&2; exit 1
   fi
 fi
-strip glulxe
-cp glulxe ../
+f=glulxe; [ -f glulxe.exe ] && f=glulxe.exe
+strip $f
+cp $f ../
 cp LICENSE ../LICENSE.glulxe
 cp glkterm/LICENSE ../LICENSE-glkterm

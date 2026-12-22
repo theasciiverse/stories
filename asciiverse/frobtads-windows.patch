@@ -1,0 +1,207 @@
+diff --git a/src/osfrobtads.h b/src/osfrobtads.h
+index 89d0479..872f8c2 100644
+--- a/src/osfrobtads.h
++++ b/src/osfrobtads.h
+@@ -224,7 +224,11 @@ typedef DIR* osdirhdl_t;
+ #define OSFMODE_CHAR    S_IFCHR
+ #define OSFMODE_BLK     S_IFBLK
+ #define OSFMODE_PIPE    S_IFIFO
++#ifdef S_IFLNK
+ #define OSFMODE_LINK    S_IFLNK
++#else
++#define OSFMODE_LINK    0
++#endif
+ #ifdef S_IFSOCK
+ #define OSFMODE_SOCKET  S_IFSOCK
+ #else
+diff --git a/src/osportable.cc b/src/osportable.cc
+index 371ea19..17c0784 100644
+--- a/src/osportable.cc
++++ b/src/osportable.cc
+@@ -388,6 +388,7 @@ osfdel_temp( const char* fname )
+ }
+ 
+ 
++#ifndef MSDOS // Asciiverse: osnoui.c has the Windows one
+ /* Generate a temporary filename.
+  */
+ int
+@@ -415,6 +416,7 @@ os_gen_temp_filename( char* buf, size_t buflen )
+     // Failed.
+     return false;
+ }
++#endif
+ 
+ /* Get the temporary file path.
+  *
+@@ -463,6 +465,7 @@ os_get_tmp_path( char* buf )
+ #endif // not MSDOS
+ 
+ 
++#ifndef MSDOS // Asciiverse: osnoui.c has the Windows one
+ /* Create a directory.
+  */
+ int
+@@ -497,7 +500,9 @@ os_mkdir( const char* dir, int create_parents )
+     }
+ 
+     // Create the directory.
+-#if HAVE_MKDIR
++#if defined(_WIN32) // Asciiverse
++    return _mkdir(tmp.get()) == 0;
++#elif HAVE_MKDIR
+     return mkdir(tmp.get(), S_IRWXU | S_IRWXG | S_IRWXO) == 0;
+ #elif HAVE_UNDERSCORE_MKDIR
+     return _mkdir(tmp.get()) == 0;
+@@ -505,7 +510,9 @@ os_mkdir( const char* dir, int create_parents )
+ #   error "Neither mkdir() nor _mkdir() is available on this system."
+ #endif
+ }
++#endif
+ 
++#ifndef MSDOS // Asciiverse: osnoui.c has the Windows one
+ /* Remove a directory.
+  */
+ int
+@@ -513,6 +520,7 @@ os_rmdir( const char *dir )
+ {
+     return rmdir(dir) == 0;
+ }
++#endif
+ 
+ /* Get a file's mode/type.  This returns the same information as
+  * the 'mode' member of os_file_stat_t from os_file_stat(), so we
+@@ -541,8 +549,13 @@ int
+ os_file_stat( const char *fname, int follow_links, os_file_stat_t *s )
+ {
+     struct stat buf;
++#ifdef _WIN32 // Asciiverse: no symbolic links to tell apart
++    if (stat(fname, &buf) != 0)
++        return false;
++#else
+     if ((follow_links ? stat(fname, &buf) : lstat(fname, &buf)) != 0)
+         return false;
++#endif
+ 
+     s->sizelo = (uint32_t)(buf.st_size & 0xFFFFFFFF);
+     s->sizehi = sizeof(buf.st_size) > 4
+@@ -558,6 +571,15 @@ os_file_stat( const char *fname, int follow_links, os_file_stat_t *s )
+         s->attrs |= OSFATTR_HIDDEN;
+     }
+ 
++#ifdef _WIN32
++    // Asciiverse: Windows has no owners or groups here; the mode says
++    // whether the file can be read and written
++    if (buf.st_mode & _S_IREAD)
++        s->attrs |= OSFATTR_READ;
++    if (buf.st_mode & _S_IWRITE)
++        s->attrs |= OSFATTR_WRITE;
++    return true;
++#else
+     // If we're the owner, check if we have read/write access.
+     if (geteuid() == buf.st_uid) {
+         if (buf.st_mode & S_IRUSR)
+@@ -600,6 +622,7 @@ os_file_stat( const char *fname, int follow_links, os_file_stat_t *s )
+     if (buf.st_mode & S_IWOTH)
+         s->attrs |= OSFATTR_WRITE;
+     return true;
++#endif
+ }
+ 
+ /* Manually resolve a symbolic link.
+@@ -609,6 +632,10 @@ os_resolve_symlink( const char *fname, char *target, size_t target_size )
+ {
+     // get the stat() information for the *undereferenced* link; if
+     // it's not actually a link, there's nothing to resolve
++#ifdef _WIN32 // Asciiverse: no symbolic links
++    (void)fname; (void)target; (void)target_size;
++    return false;
++#else
+     struct stat buf;
+     if (lstat(fname, &buf) != 0 or (buf.st_mode & S_IFLNK) == 0)
+         return false;
+@@ -623,6 +650,7 @@ os_resolve_symlink( const char *fname, char *target, size_t target_size )
+     // null-terminate the result and return success
+     target[copylen] = '\0';
+     return true;
++#endif
+ }
+ 
+ 
+diff --git a/tads2/ostzposix.c b/tads2/ostzposix.c
+index dc81dc8..4f80c0d 100644
+--- a/tads2/ostzposix.c
++++ b/tads2/ostzposix.c
+@@ -293,6 +293,20 @@ os_get_timezone_info( struct os_tzinfo_t *info )
+     {
+         memset(info, 0, sizeof(*info));
+         info->is_dst = tm->tm_isdst;
++#ifdef _WIN32
++        /* Asciiverse: Windows' struct tm has no tm_gmtoff or tm_zone */
++        _tzset();
++        if (tm->tm_isdst)
++        {
++            info->dst_ofs = -(_timezone + _dstbias);
++            safe_strcpy(info->dst_abbr, sizeof(info->dst_abbr), _tzname[1]);
++        }
++        else
++        {
++            info->std_ofs = -_timezone;
++            safe_strcpy(info->std_abbr, sizeof(info->std_abbr), _tzname[0]);
++        }
++#else
+         if (tm->tm_isdst)
+         {
+             info->dst_ofs = tm->tm_gmtoff;
+@@ -303,6 +317,7 @@ os_get_timezone_info( struct os_tzinfo_t *info )
+             info->std_ofs = tm->tm_gmtoff;
+             safe_strcpy(info->std_abbr, sizeof(info->std_abbr), tm->tm_zone);
+         }
++#endif
+         return TRUE;
+     }
+ 
+diff --git a/tads3/osifcnet.h b/tads3/osifcnet.h
+index 0a4e56b..767d141 100644
+--- a/tads3/osifcnet.h
++++ b/tads3/osifcnet.h
+@@ -935,7 +935,10 @@ class TadsThreadList;
+  *   Include the appropriate system-specific header 
+  */
+ 
+-#if defined(_WIN32)
++#if defined(_WIN32) && defined(FROBTADS)
++#include "osnetfrobwin.h" /* Asciiverse */
++
++#elif defined(_WIN32)
+ #include "osnetwin.h"
+ 
+ #elif defined(UNIX) || defined(FROBTADS)
+diff --git a/tads3/vmrefcnt.h b/tads3/vmrefcnt.h
+index f05bc5c..af3ea8a 100644
+--- a/tads3/vmrefcnt.h
++++ b/tads3/vmrefcnt.h
+@@ -60,12 +60,12 @@ public:
+     {
+         add_ref();
+         printf("add_ref(this=%lx, cnt=%ld, from=%lx, %s)\n",
+-               (long)this, cnt.get(), (long)from, msg);
++               (long)(intptr_t)this, cnt.get(), (long)(intptr_t)from, msg);
+     }
+     void release_ref(void *from, const char *msg)
+     {
+         printf("release_ref(this=%lx, cnt=%ld, from=%lx, %s)\n",
+-               (long)this, cnt.get()-1, (long)from, msg);
++               (long)(intptr_t)this, cnt.get()-1, (long)(intptr_t)from, msg);
+         release_ref();
+     }
+     
+@@ -165,7 +165,7 @@ public:
+     void release_ref(void *from, const char *msg)
+     {
+         printf("release_ref(this=%lx, cnt=%ld, from=%lx, %s)\n",
+-               (long)this, cnt.get()-1, (long)from, msg);
++               (long)(intptr_t)this, cnt.get()-1, (long)(intptr_t)from, msg);
+         release_ref();
+     }
+ 

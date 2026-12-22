@@ -13,6 +13,14 @@ theasciiverse/zork.
 - Each av archive: `<story>` (the start script, asciiverse/play, which picks
   the interpreter by the story file's extension), `lib/<interpreter>`, the
   story folder's files. Saves go to ~/.local/share/<story>.
+- Windows (x64 and ARM64, `<story>-<target>.zip`, 2026-12-22): the av
+  start program is `<story>.exe` (asciiverse/play.c, what play does), the
+  interpreters are built in MSYS2 (UCRT64 gcc, CLANGARM64 clang) against
+  PDCurses 3.9 (asciiverse/win-pdcurses.sh), statically, with
+  asciiverse/win-compat.h and one patch each (*-windows.patch; FrobTADS
+  also asciiverse/frobtads-osnetwin.h, a one-thread TADS 3 OS layer).
+  Saves go to %APPDATA%\<story>. Windows checkouts must keep LF (the
+  workflow sets core.autocrlf false) or the patches do not apply.
 - Interpreters: asciiverse/build-*.sh, each self-contained and pinned.
   Frotz carries asciiverse/frotz-blorb-name.patch (a heap overread that
   crashed the static build under long install paths). ScottFree 1.14

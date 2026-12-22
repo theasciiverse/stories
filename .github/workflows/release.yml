@@ -2,14 +2,16 @@
 # story's av archive holds the story file, the start script named after it,
 # and the interpreter it needs in lib/ (Frotz for Z-machine stories, Glulxe
 # for Glulx, FrobTADS for TADS; each built here by asciiverse/build-*.sh).
-# One archive per story and target, named <story>-<target>.tar.gz, plus a
-# SHA256SUMS file, attached to a GitHub release (hub/catalog/SCHEMA.md,
-# release.source = "github"). The stories are the folders with a README.md.
+# One archive per story and target, named <story>-<target>.tar.gz (.zip on
+# Windows), plus a SHA256SUMS file, attached to a GitHub release
+# (hub/catalog/SCHEMA.md, release.source = "github"). The stories are the
+# folders with a README.md.
 #
 # Tags look like v1-av.1 (the stories do not change; the number counts our
 # packaging releases). Linux: static, in Alpine. macOS: both architectures,
-# linking only system libraries. No Windows build: the interpreters' curses
-# interfaces are for Unix terminals.
+# linking only system libraries. Windows x64 and ARM64: in MSYS2, against
+# PDCurses (the Windows console), linked statically, with <story>.exe
+# (asciiverse/play.c) as the start program.
 
 name: release
 
@@ -101,8 +103,62 @@ jobs:
           name: ${{ matrix.target }}
           path: dist/*
 
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-pc-windows-gnu, runner: windows-2025, sys: UCRT64, pkg: mingw-w64-ucrt-x86_64, cc: gcc }
+          - { target: aarch64-pc-windows-gnu, runner: windows-11-arm, sys: CLANGARM64, pkg: mingw-w64-clang-aarch64, cc: clang }
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      # the patches must keep their line endings
+      - run: git config --global core.autocrlf false
+        shell: pwsh
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.sys }}
+          update: false
+          install: >-
+            git make patch zip
+            ${{ matrix.pkg }}-${{ matrix.cc }}
+            ${{ matrix.pkg }}-cmake
+            ${{ matrix.pkg }}-ninja
+
+      - name: Build the interpreters and the start program
+        env:
+          CC: ${{ matrix.cc }}
+        run: |
+          git config --global core.autocrlf false
+          for b in asciiverse/build-*.sh; do sh "$b"; done
+          $CC -O2 -s -municode -o build/play.exe asciiverse/play.c
+          ls -l build/*.exe
+          for e in build/*.exe; do echo "$e:"; objdump -p "$e" | sed -n 's/^[[:space:]]*DLL Name: /  /p'; done
+
+      - name: Package the stories
+        run: |
+          mkdir -p dist
+          for story in $(ls */README.md | cut -d/ -f1); do
+            sh asciiverse/stage.sh "$story"
+            (cd "stage/$story" && zip -qr "../../dist/$story-${{ matrix.target }}.zip" .)
+          done
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*
+
   release:
-    needs: [linux, macos]
+    needs: [linux, macos, windows]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4

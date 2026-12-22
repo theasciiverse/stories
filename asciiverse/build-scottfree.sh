@@ -14,10 +14,17 @@ fi
 rm -rf build/scottfree-src build/scottfree && mkdir -p build/scottfree-src
 cp "$here"/scottfree/* build/scottfree-src/
 (cd build/scottfree-src && sed '/^#/d' "$here/scottfree-fixes.patch" | patch -s -p3)
-if [ -f /etc/alpine-release ]; then
+if [ -n "${MSYSTEM:-}" ]; then
+  # Windows: against PDCurses (static), without the Unix-only signals and
+  # getuid() (scottfree-windows.patch)
+  sh "$here/win-pdcurses.sh"
+  (cd build/scottfree-src && patch -s -p1 < "$here/scottfree-windows.patch")
+  ${CC:-cc} -O2 -std=gnu89 -static -DPDC_WIDE -DPDC_FORCE_UTF8 -Ibuild/pdcurses \
+    -o build/scottfree.exe build/scottfree-src/ScottCurses.c build/pdcurses/pdcurses.a
+elif [ -f /etc/alpine-release ]; then
   cc -O2 -std=gnu89 -static -o build/scottfree build/scottfree-src/ScottCurses.c -lncursesw
 else
   cc -arch "$CC_ARCH" -O2 -std=gnu89 -o build/scottfree build/scottfree-src/ScottCurses.c -lncurses
 fi
-strip build/scottfree
+if [ -f build/scottfree.exe ]; then strip build/scottfree.exe; else strip build/scottfree; fi
 cp "$here/scottfree/COPYING" build/COPYING.scottfree
