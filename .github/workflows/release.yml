@@ -57,7 +57,10 @@ jobs:
           mkdir -p dist
           for story in $(ls */README.md | cut -d/ -f1); do
             sh asciiverse/stage.sh "$story"
-            tar -czf "dist/$story-${{ matrix.target }}.tar.gz" -C "stage/$story" .
+            # ustar: macOS's tar stores a file with zero-filled blocks as a
+            # pax "GNU sparse 1.0" entry named GNUSparseFile.0/<file>, which
+            # av's extractor keeps under that name; ustar has no sparse form
+            tar --format=ustar -czf "dist/$story-${{ matrix.target }}.tar.gz" -C "stage/$story" .
           done
           ls -l dist
 
@@ -96,7 +99,10 @@ jobs:
           mkdir -p dist
           for story in $(ls */README.md | cut -d/ -f1); do
             sh asciiverse/stage.sh "$story"
-            tar -czf "dist/$story-${{ matrix.target }}.tar.gz" -C "stage/$story" .
+            # ustar: macOS's tar stores a file with zero-filled blocks as a
+            # pax "GNU sparse 1.0" entry named GNUSparseFile.0/<file>, which
+            # av's extractor keeps under that name; ustar has no sparse form
+            tar --format=ustar -czf "dist/$story-${{ matrix.target }}.tar.gz" -C "stage/$story" .
           done
           ls -l dist
 

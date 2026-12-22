@@ -21,6 +21,10 @@ theasciiverse/zork.
   also asciiverse/frobtads-osnetwin.h, a one-thread TADS 3 OS layer).
   Saves go to %APPDATA%\<story>. Windows checkouts must keep LF (the
   workflow sets core.autocrlf false) or the patches do not apply.
+- Archives are ustar (`tar --format=ustar`): macOS's tar wrote story files
+  with zero-filled blocks as pax "GNU sparse 1.0" entries, which av
+  extracted as GNUSparseFile.0/<file>, so six stories had "no story file"
+  on Mac (fixed in v1-av.8).
 - Interpreters: asciiverse/build-*.sh, each self-contained and pinned.
   Frotz carries asciiverse/frotz-blorb-name.patch (a heap overread that
   crashed the static build under long install paths). ScottFree 1.14
