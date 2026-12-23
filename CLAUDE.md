@@ -15,8 +15,7 @@ theasciiverse/zork.
   story folder's files. Saves go to ~/.local/share/<story>.
 - Windows (x64 and ARM64, `<story>-<target>.zip`, 2026-12-22): the av
   start program is `<story>.exe` (asciiverse/play.c, what play does), the
-  interpreters are built in MSYS2 with clang (UCRT64, CLANGARM64; frob
-  built by x64 gcc crashed starting I Am Prey) against PDCurses 3.9 (asciiverse/win-pdcurses.sh), statically, with
+  interpreters are built in MSYS2 with clang (UCRT64, CLANGARM64) against PDCurses 3.9 (asciiverse/win-pdcurses.sh), statically, with
   asciiverse/win-compat.h and one patch each (*-windows.patch; FrobTADS
   also asciiverse/frobtads-osnetwin.h, a one-thread TADS 3 OS layer).
   Saves go to %APPDATA%\<story>. Windows checkouts must keep LF (the
@@ -26,6 +25,11 @@ theasciiverse/zork.
   extracted as GNUSparseFile.0/<file>, so six stories had "no story file"
   on Mac (fixed in v1-av.8).
 - Interpreters: asciiverse/build-*.sh, each self-contained and pinned.
+  build-frobtads.sh carries theasciiverse/frobtads' fixes as inline
+  diffs; the third (v1-av.9) is frob's fallback stricmp(), which read
+  uninitialised heap, so on Windows x64 "us-ascii" often failed to match
+  itself, TADS 3 loaded no character map and every TADS 3 game crashed at
+  start (0xC0000005; fine under a debugger, whose debug heap hid it).
   Frotz carries asciiverse/frotz-blorb-name.patch (a heap overread that
   crashed the static build under long install paths). ScottFree 1.14
   (Scott Adams .dat stories, 2026-11-03) is Sam Trenholme's 2007 copy in

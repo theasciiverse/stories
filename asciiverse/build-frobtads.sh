@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds frob, the FrobTADS interpreter for TADS 2 and TADS 3 stories:
 # FrobTADS 2.0 from upstream's own repository at a pinned commit, plus the
-# two fixes listed in theasciiverse/frobtads PATCHES.md (carried here as
+# three fixes listed in theasciiverse/frobtads PATCHES.md (carried here as
 # diffs, so this script needs nothing but itself). Curses interface; no
 # TADS networking (so no libcurl) and no compilers.
 #
@@ -65,6 +65,77 @@ index 34b59e0..f5030fa 100644
      int vmRet = vm_run_image(&params);
 
 EOF
+# 3. Case-insensitive compares that read past their buffers
+git -C "$src" apply <<'EOF'
+diff --git a/src/missing.cc b/src/missing.cc
+index 2cae952..5f52452 100644
+--- a/src/missing.cc
++++ b/src/missing.cc
+@@ -21,6 +21,31 @@ memicmp( const void* s1, const void* s2, size_t len )
+ #endif
+ 
+ 
++// Asciiverse: stricmp() and strnicmp() compare in place. The fallbacks
++// copied lowercased characters into buffers of strlen() (or n) bytes, with
++// no room for the terminating '\0' and filled only up to the shorter
++// string, then compared the buffers with strcmp(), which read uninitialised
++// heap: "us-ascii" could differ from "us-ascii". They are used where the C
++// library has neither stricmp() nor strcasecmp(), as on Windows x64 with
++// clang and UCRT, where TADS 3 then found no character map at all and
++// crashed printing its warning about that.
++#if (not HAVE_STRICMP and not HAVE_STRCASECMP) \
++    or (not HAVE_STRNICMP and not HAVE_STRNCASECMP)
++static int
++compare_nocase( const char* s1, const char* s2, size_t n )
++{
++    for (size_t i = 0; i < n; ++i) {
++        const int c1 = tolower(static_cast<unsigned char>(s1[i]));
++        const int c2 = tolower(static_cast<unsigned char>(s2[i]));
++        if (c1 != c2 or c1 == '\0') {
++            return c1 - c2;
++        }
++    }
++    return 0;
++}
++#endif
++
++
+ #if not HAVE_STRICMP
+ int
+ stricmp( const char* s1, const char* s2 )
+@@ -28,14 +53,7 @@ stricmp( const char* s1, const char* s2 )
+ #if HAVE_STRCASECMP
+     return strcasecmp(s1, s2);
+ #else
+-    const auto x1 = std::make_unique<char[]>(strlen(s1));
+-    const auto x2 = std::make_unique<char[]>(strlen(s2));
+-
+-    for (size_t i = 0; s1[i] != '\0' and s2[i] != '\0'; ++i) {
+-        x1[i] = tolower(s1[i]);
+-        x2[i] = tolower(s2[i]);
+-    }
+-    return strcmp(x1.get(), x2.get());
++    return compare_nocase(s1, s2, static_cast<size_t>(-1));
+ #endif
+ }
+ #endif
+@@ -48,14 +66,7 @@ strnicmp( const char* s1, const char* s2, size_t n )
+ #if HAVE_STRNCASECMP
+     return strncasecmp(s1, s2, n);
+ #else
+-    const auto x1 = std::make_unique<char[]>(n);
+-    const auto x2 = std::make_unique<char[]>(n);
+-
+-    for (size_t i = 0; i < n and s1[i] != '\0' and s2[i] != '\0'; ++i) {
+-        x1[i] = tolower(s1[i]);
+-        x2[i] = tolower(s2[i]);
+-    }
+-    return strncmp(x1.get(), x2.get(), n);
++    return compare_nocase(s1, s2, n);
+ #endif
+ }
+ #endif
+EOF
 obj=$PWD/build/obj
 set -- -DCMAKE_BUILD_TYPE=Release -DENABLE_TADSNET=OFF \
   -DENABLE_T2_COMPILER=OFF -DENABLE_T3_COMPILER=OFF
@@ -120,7 +191,7 @@ Free software under the TADS 2 and TADS 3 Freeware Source Code Licenses
 never sold or bundled with anything that is sold.
 
 This build: Asciiverse, for Unix terminals (static Linux, macOS), with
-two small fixes over upstream's 2.0. Complete source, the changes and how
+three small fixes over upstream's 2.0. Complete source, the changes and how
 it is built: https://github.com/theasciiverse/frobtads (PATCHES.md).
 Questions about this build: packages@asciiverse.sh or an issue there.
 EOF
